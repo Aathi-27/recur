@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>recur — an RFC 5545 recurrence engine that survives hostile input</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d1117; color: #c9d1d9;
+         font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  h1 { font-size: 1.9rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
+  .lane { color: #7ee787; font-weight: 600; font-size: .85rem; letter-spacing: .08em;
+          text-transform: uppercase; }
+  p { margin: 1rem 0; }
+  a { color: #58a6ff; }
+  code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  code { background: #161b22; padding: .1rem .3rem; border-radius: 4px; font-size: .9em; }
+  pre { background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+        padding: 1rem; overflow-x: auto; font-size: .82rem; line-height: 1.5; }
+  pre .c { color: #8b949e; }
+  pre .g { color: #7ee787; }
+  pre .r { color: #ff7b72; }
+  .links { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 0; }
+  .links a { border: 1px solid #30363d; border-radius: 6px; padding: .45rem .8rem;
+             text-decoration: none; font-size: .9rem; }
+  .links a:hover { border-color: #58a6ff; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .9rem; }
+  td, th { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #21262d; }
+  th { color: #8b949e; font-weight: 600; }
+  footer { color: #8b949e; font-size: .85rem; margin-top: 3rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="lane">Code Olympics Winter Championship 2026 · Precision</div>
+  <h1>recur</h1>
+  <p>A recurrence-rule engine for RFC 5545 <code>RRULE</code>, built to be right
+  rather than clever: a strict parser with caret-pointed errors, an expander
+  that survives hostile input, and 146 tests that try to break it.</p>
+
+  <div class="links">
+    <a href="https://github.com/Aathi-27/recur">Source on GitHub</a>
+    <a href="https://github.com/Aathi-27/recur/blob/main/docs/DESIGN.md">How it works</a>
+    <a href="https://github.com/Aathi-27/recur/blob/main/README.md">README</a>
+  </div>
+
+  <h2 style="font-size:1.1rem;margin-top:2.5rem">Expand a rule</h2>
+<pre><span class="c">$ python3 -m recur expand --rrule 'FREQ=MONTHLY;BYDAY=-1FR' \
+      --dtstart 20260101T0900 --count 3</span>
+2026-01-30T09:00:00
+2026-02-27T09:00:00
+2026-03-27T09:00:00</pre>
+
+  <h2 style="font-size:1.1rem">Explain it in English</h2>
+<pre><span class="c">$ python3 -m recur explain --rrule 'FREQ=MONTHLY;INTERVAL=2;BYDAY=1SU,-1SU' \
+      --dtstart 20260101T0900</span>
+Rule:  RRULE:FREQ=MONTHLY;INTERVAL=2;BYDAY=1SU,-1SU
+Start: 2026-01-01 09:00:00 (no time zone)
+
+Reads as: Every 2 months on the first Sunday of the month and the last
+Sunday of the month, at 09:00:00, starting 2026-01-01 09:00:00, forever.
+
+Parts:
+  FREQ=MONTHLY    repeat every month (before INTERVAL is applied)
+  INTERVAL=2      skip 1 periods between repeats
+  BYDAY=1SU,-1SU  only on the first Sunday of the month and the last Sunday of the month
+
+First period (month 2026-01) generates 2 occurrences: 2026-01-04 09:00:00, 2026-01-25 09:00:00</pre>
+
+  <h2 style="font-size:1.1rem">Refuse bad input with a caret, not a traceback</h2>
+<pre><span class="c">$ python3 -m recur expand --rrule 'FREQ=WEEKLY;BYMONTHDAY=1' --dtstart 20260101</span>
+<span class="r">error: BYMONTHDAY cannot be used with FREQ=WEEKLY</span>
+  FREQ=WEEKLY;BYMONTHDAY=1
+              ^^^^^^^^^^
+hint: a weekly rule selects days with BYDAY
+<span class="c">$ echo $?</span>
+2</pre>
+
+  <h2 style="font-size:1.1rem">What the tests cover</h2>
+  <table>
+    <tr><th>Area</th><th>Cases</th></tr>
+    <tr><td>RFC 5545 §3.8.5.3</td><td>33 worked examples, expectations copied from the RFC</td></tr>
+    <tr><td>Week numbering</td><td>every week number 1990–2040 against <code>date.isocalendar()</code> (5,322 cases)</td></tr>
+    <tr><td>Leap days, month ends, ordinals</td><td>29 February, day 366, day 31, <code>-1</code>, <code>5MO</code>, intersections</td></tr>
+    <tr><td>Time zones</td><td>DST wall clock, spring gap, autumn fold, <code>UNTIL</code> in UTC</td></tr>
+    <tr><td>Hostile input</td><td>3,000 random strings + 1,500 mutations: only <code>RecurError</code> escapes</td></tr>
+    <tr><td>Cost</td><td>32-million-candidate rules refused in milliseconds</td></tr>
+  </table>
+
+  <h2 style="font-size:1.1rem">Run it yourself</h2>
+<pre><span class="c">$ git clone https://github.com/Aathi-27/recur && cd recur
+$ python3 -m unittest discover -s tests -t .    # 146 tests, ~4 s, no dependencies</span>
+Ran 146 tests in 4.36s
+
+OK</pre>
+
+  <footer>Python 3.9+, standard library only. Built for the Code Olympics Winter
+  Championship 2026, Precision lane. The AI tools used are described in the
+  README.</footer>
+</main>
+</body>
+</html>
